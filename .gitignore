@@ -29,14 +29,23 @@ Thumbs.db
 .DS_Store
 Desktop.ini
 
-# Project
+# Project & Local Dev Artifacts
 *.glb
 *.blend1
 .satellite_cache.json
 *.mp4
 *.log
+*.tmp
+*.bak
 srv_out.log
 srv_err.log
+.vercel/
+.pytest_cache/
+.mypy_cache/
+问题清单.md
+
+# Keep small offline SATCAT baseline tracked for Vercel zero-config fallback
+!.satcat_owners.json
 
 # WorkBuddy workspace data (memory + QA artifacts) — not part of delivery
 .workbuddy/

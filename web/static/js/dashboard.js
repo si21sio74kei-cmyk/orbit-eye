@@ -119,23 +119,36 @@ function moveNavInd(n){
   ind.style.boxShadow = '0 0 14px rgba(108,182,232,.35)';
 }
 function goPg(n){
-  if (n === curPg) return;
+  if (n === curPg || !pgs[n]) return;
+  const prevPg = curPg;
   pgs[curPg].classList.remove('on');  pgs[n].classList.add('on');
   tabs.forEach(t => t.classList.remove('on'));  tabs[n].classList.add('on');
   moveNavInd(n);
   curPg = n;
+  if (prevPg === 2 && window.TacticalGlobe) window.TacticalGlobe.pause();
   if (n === 0 && window._resumeGlobe) setTimeout(()=>window._resumeGlobe(), 120);
+  if (n === 2 && window.TacticalGlobe) setTimeout(()=>window.TacticalGlobe.resume(), 60);
 }
+function openGlobeTool(tool){
+  goPg(2);
+  setTimeout(()=>{
+    if(!window.TacticalGlobe) return;
+    if(tool === 'measure') window.TacticalGlobe.openMeasure();
+    else if(tool === 'calc') window.TacticalGlobe.openCalculator();
+  }, 180);
+}
+window.openGlobeTool = openGlobeTool;
 tabs.forEach(t => t.addEventListener('click', () => goPg(+t.dataset.pg)));
 moveNavInd(0);
 window.addEventListener('resize', () => moveNavInd(curPg));
 document.addEventListener('keydown', e => {
-  // 输入控件聚焦时不劫持按键（否则在下拉框选城市/行星按 1/2 会误切页）
+  // 输入控件聚焦时不劫持按键（否则在下拉框选城市/行星按 1/2/3 会误切页）
   const t = e.target;
   const typing = t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
   if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
     if (e.key === '1') goPg(0);
     if (e.key === '2') goPg(1);
+    if (e.key === '3') goPg(2);
   }
   // Ctrl/Cmd+R 交还浏览器原生刷新，不再劫持成数据刷新（用户预期是刷新整页）
 });
@@ -364,7 +377,16 @@ async function fetchHealth() { try {
     const txt = document.getElementById('health-text');
     if (txt) { txt.textContent = '离线'; txt.style.color = 'var(--warn)'; }
   } }
-function refreshAll() { fetchISS(); fetchLaunches(); fetchSpaceBody(); fetchWeather(); fetchThreats(); fetchAPOD(); fetchMarsWeather(); fetchNews(); fetchExoplanets(); fetchObserving(); fetchHealth(); fetchISSPassDetail(); }
+function refreshAll() { fetchISS(); fetchLaunches(); fetchSpaceBody(); fetchWeather(); fetchThreats(); fetchAPOD(); fetchMarsWeather(); fetchNews(); fetchExoplanets(); fetchObserving(); fetchHealth(); fetchISSPassDetail(); fetchSatSummary(); }
+async function fetchSatSummary() {
+  try {
+    const el = document.getElementById('cmd-sat-cnt');
+    if (!el) return;
+    const r = await fetch(API_URL + '/satellites');
+    const d = await r.json();
+    if (d && d.total) el.textContent = d.total;
+  } catch(e) {}
+}
 
 // ── 观测点定位：浏览器精确定位 → IP 兜底 → 澳门默认 ──
 // OBS 是红点（用户所在地点）的唯一真相；绿点 ISS 走 real API，二者独立。
@@ -388,6 +410,7 @@ function greatCirclePoints(a,b,r,segments){
   return pts;
 }
 function applyObserver(){
+  window._orbitEyeObserver = OBS;
   if(GR && GR.mg) GR.mg.position.copy(llv(OBS.lat,OBS.lon,1.44));
   const el=document.getElementById('obs-src'); if(el) el.textContent=OBS.label;
   if(window._lastISS) updGlobe(window._lastISS.lat,window._lastISS.lon);

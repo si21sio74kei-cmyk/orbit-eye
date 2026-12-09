@@ -1460,11 +1460,30 @@ async function initCam(){
     btn.textContent='📷 关闭摄像头'; document.getElementById('hand-overlay').style.display='block';
     
     hands=new Hands({locateFile:f=>'https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1646424915/'+f});
-    hands.setOptions({maxNumHands:1,modelComplexity:1,minDetectionConfidence:0.5,minTrackingConfidence:0.5});
+    hands.setOptions({maxNumHands:1,modelComplexity:1,minDetectionConfidence:0.60,minTrackingConfidence:0.62});
 
+    // 真实摄像头关键点自适应 1-Euro 风格防抖滤波（静稳低通抑抖，快速挥动零延迟；不干扰 QA 合成入口）
+    let _smoothLm = null;
     hands.onResults(r => {
       const now = Date.now();
-      handleHandLandmarks(r.multiHandLandmarks?.[0] || null, now);
+      const rawLm = r.multiHandLandmarks?.[0] || null;
+      if (!rawLm) {
+        _smoothLm = null;
+        handleHandLandmarks(null, now);
+      } else {
+        if (!_smoothLm || _smoothLm.length !== rawLm.length) {
+          _smoothLm = rawLm.map(pt => ({ x: pt.x, y: pt.y, z: pt.z }));
+        } else {
+          const speed0 = Math.hypot(rawLm[0].x - _smoothLm[0].x, rawLm[0].y - _smoothLm[0].y);
+          const alpha = Math.max(0.28, Math.min(0.80, 0.28 + speed0 * 4.5));
+          for (let i = 0; i < rawLm.length; i++) {
+            _smoothLm[i].x += (rawLm[i].x - _smoothLm[i].x) * alpha;
+            _smoothLm[i].y += (rawLm[i].y - _smoothLm[i].y) * alpha;
+            _smoothLm[i].z += (rawLm[i].z - _smoothLm[i].z) * alpha;
+          }
+        }
+        handleHandLandmarks(_smoothLm, now);
+      }
       fpsCount++;
       if (now - fpsStart >= 1000) { document.getElementById('st-cam').textContent='开启 (FPS:'+fpsCount+')'; fpsCount=0; fpsStart=now; }
     });
@@ -1972,9 +1991,10 @@ const _pressureEl = document.getElementById('void-pressure');
     // 窄屏的水平视角小得多，同样距离下球体会撑满整屏；按屏宽补偿，保证行星整体可见
     const narrowK = innerWidth < 700 ? 1.5 : 1;
     const lockDist = tZoom * 0.82 * narrowK * (1 - 0.34 * pushLevel);
+    ssRPitch += (tRPitch - ssRPitch) * (1 - Math.pow(0.91, dt));
     followPlanet(tx, ty, tz,
       Math.cos(camAngle) * lockDist,
-      tZoom * 0.42 * narrowK,
+      tZoom * 0.42 * narrowK * (1 + ssRPitch),
       Math.sin(camAngle) * lockDist, 0.06);
 
     // 卡片跟随：贴星球左上但不遮星球 / 不挡时间流速滑条（每帧几何避让）
@@ -1994,10 +2014,12 @@ const _pressureEl = document.getElementById('void-pressure');
 
       projectCard(tx, ty, tz);
     } else {
-      // 🔓 状态 B：手势松开（解除捏合）— 平滑退回宏观大视角
-      ssRY += (tRY - ssRY) * 0.09;
-      ssRPitch += (tRPitch - ssRPitch) * 0.09;
-      ssZoom += (tZoom - ssZoom) * 0.12;
+      // 🔓 状态 B：手势松开（解除捏合）— 帧率无关指数平滑（60Hz/120Hz/144Hz 同样丝滑）
+      const kSm = 1 - Math.pow(0.91, dt);
+      const kZm = 1 - Math.pow(0.88, dt);
+      ssRY += (tRY - ssRY) * kSm;
+      ssRPitch += (tRPitch - ssRPitch) * kSm;
+      ssZoom += (tZoom - ssZoom) * kZm;
 
       // 张手上下平移改变机位高度；用 ssRPitch 平滑，避免摄像头 landmark 抖动直传镜头。
       const pitchBase = (focus === 0) ? 0.55 : 0.42;
@@ -2157,9 +2179,35 @@ document.addEventListener('keydown', e => {
   if (e.key === '9') { focusPlanet(5); }  // 木星
   if (e.key === '8') { focusPlanet(6); }  // 土星
 });
-// 🖱️ 滑鼠點擊行星聚焦
-cv.addEventListener('click', e => {
+// 🖱️ 无摄像头时的鼠标拖拽旋转 / 滚轮缩放推近 / 点击行星聚焦
+let _dragActive = false, _dragMoved = false, _dragX = 0, _dragY = 0;
+cv.addEventListener('pointerdown', e => {
+  if (camOn || satActive || e.button !== 0) return;
+  _dragActive = true; _dragMoved = false; _dragX = e.clientX; _dragY = e.clientY;
+});
+window.addEventListener('pointermove', e => {
+  if (!_dragActive || camOn || satActive) return;
+  const dx = e.clientX - _dragX, dy = e.clientY - _dragY;
+  if (Math.hypot(dx, dy) > 3) _dragMoved = true;
+  _dragX = e.clientX; _dragY = e.clientY;
+  spinAccum -= Math.max(-0.28, Math.min(0.28, dx * 0.0052));
+  tRPitch = Math.max(-0.55, Math.min(0.55, tRPitch + dy * 0.0022));
+});
+window.addEventListener('pointerup', () => { _dragActive = false; });
+cv.addEventListener('wheel', e => {
   if (camOn || satActive) return;
+  e.preventDefault();
+  if (isDeep(focus)) {
+    const curP = window._pushTarget || 0;
+    window._pushTarget = Math.max(0, Math.min(1, curP + (e.deltaY < 0 ? 0.12 : -0.12)));
+  } else {
+    const curZ = (window._zoomTarget !== undefined) ? window._zoomTarget : tZoom;
+    window._zoomTarget = Math.max(1.2, Math.min(96, curZ * (e.deltaY > 0 ? 1.12 : 0.89)));
+  }
+}, { passive: false });
+
+cv.addEventListener('click', e => {
+  if (camOn || satActive || _dragMoved) return;
   const mouse = new THREE.Vector2((e.clientX/innerWidth)*2-1, -(e.clientY/innerHeight)*2+1);
   const raycaster = new THREE.Raycaster();
   raycaster.setFromCamera(mouse, ssCam);

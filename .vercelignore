@@ -24,3 +24,6 @@ __pycache__/
 .env.*
 *.log
 docs/
+问题清单.md
+README.md
+.satellite_cache.json

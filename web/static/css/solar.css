@@ -202,6 +202,17 @@ canvas{position:fixed;inset:0;z-index:0;}
 #hand-overlay{position:fixed;inset:0;z-index:5;pointer-events:none;display:none;}
 #webcam-pip{position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;}
 
+/* ── 笔记本/平板避让：防 #hud-top 压到左上角返回按钮或右侧裁切 ── */
+@media(max-width:1260px){
+  #ctrl-panel{top:62px;}
+}
+@media(min-width:761px) and (max-width:1120px){
+  #hud-top{font-size:11px;padding:5px 8px;max-width:calc(100vw - 24px);}
+  #hud-top .brand{font-size:12px;padding:0 8px 0 4px;letter-spacing:1.2px;}
+  #hud-top .gesture{padding:3px 7px;}
+  #hud-top b{margin-right:3px;}
+}
+
 /* ── 平板：横向卡保持三列，间隔收紧、整体更紧凑 ── */
 @media(min-width:761px) and (max-width:1024px){
   #planet-card{width:min(384px,calc(100vw - 48px));}
@@ -216,15 +227,16 @@ canvas{position:fixed;inset:0;z-index:0;}
 
 /* ── 窄屏适配 ────────────────────────────────────────── */
 @media(max-width:760px){
-  #hud-top{top:8px;left:8px;right:8px;transform:none;max-width:none;font-size:10.5px;}
-  #hud-top .gesture{padding:3px 7px;}
-  #hud-top b{margin-right:3px;}
-  #hud-top .brand{font-size:12px;padding:0 8px 0 3px;letter-spacing:1px;}
+  #hud-top{top:8px;left:8px;right:8px;transform:none;max-width:none;font-size:9.5px;padding:5px 6px;flex-wrap:wrap;justify-content:center;row-gap:3px;white-space:normal;overflow:visible;}
+  #hud-top .gesture{padding:2px 5px;border-left:0;}
+  #hud-top .gesture+.gesture{border-left:0;}
+  #hud-top b{margin-right:2px;}
+  #hud-top .brand{font-size:11px;padding:0 6px 0 2px;letter-spacing:1px;}
   #ctrl-panel{top:auto;bottom:12px;left:10px;flex-direction:row;flex-wrap:wrap;max-width:calc(100vw - 20px);gap:6px;}
   #ctrl-panel .ctrl-btn{font-size:10px;padding:8px 11px 8px 24px;}
   #ctrl-panel .ctrl-btn::before{left:11px;}
   #ctrl-panel .pnl{order:-1;width:100%;padding:8px 12px;}
-  #status-panel{top:56px;right:10px;width:146px;}
+  #status-panel{top:82px;right:10px;width:146px;}
   #status-panel .pnl-in{padding:9px 10px;}
   #status-panel .hd{font-size:8.5px;letter-spacing:.8px;line-height:1.5;}
   #status-panel .row{font-size:8.5px;padding:4px 0;gap:6px;}

@@ -1,0 +1,1155 @@
+/* ═══════════════════════════════════════════════════════════════
+   OrbitEye · Tactical Globe (pg-2)
+   Direction: 精密深空轨道态势沙盘 — 克制青蓝 / 仪器刻度 / 零噪点
+   ═══════════════════════════════════════════════════════════════ */
+
+#pg-2.pg {
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 48%, #0a1424 0%, #060b13 58%, #04070c 100%);
+  user-select: none;
+}
+
+.tg-shell {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  color: var(--text);
+  font-family: var(--font);
+}
+
+/* ── 3D 全屏画布 ── */
+.tg-canvas-wrap {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  cursor: grab;
+}
+.tg-canvas-wrap:active { cursor: grabbing; }
+.tg-canvas-wrap.pick-observer { cursor: crosshair; }
+.tg-canvas-wrap canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+/* ── 四角精密仪器边框刻度（纯装饰几何，极低透明度不抢地球） ── */
+.tg-reticle {
+  position: absolute;
+  inset: 14px;
+  pointer-events: none;
+  z-index: 2;
+}
+.tg-corner {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border-color: rgba(108, 182, 232, 0.28);
+  border-style: solid;
+  border-width: 0;
+}
+.tg-corner.tl { top: 0; left: 0; border-top-width: 1px; border-left-width: 1px; }
+.tg-corner.tr { top: 0; right: 0; border-top-width: 1px; border-right-width: 1px; }
+.tg-corner.bl { bottom: 0; left: 0; border-bottom-width: 1px; border-left-width: 1px; }
+.tg-corner.br { bottom: 0; right: 0; border-bottom-width: 1px; border-right-width: 1px; }
+
+/* ── 顶部态势控制栏 ── */
+.tg-topbar {
+  position: absolute;
+  top: 16px;
+  left: 20px;
+  right: 54px; /* 为右上角全局 ? 帮助按钮留白 */
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  pointer-events: none;
+}
+.tg-topbar > * { pointer-events: auto; }
+
+.tg-brand-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.tg-title-block {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 7px 14px;
+  background: rgba(9, 15, 25, 0.84);
+  border: 1px solid rgba(150, 180, 210, 0.16);
+  border-radius: 8px;
+  backdrop-filter: blur(12px);
+}
+.tg-title-block h2 {
+  font-family: var(--display);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #eef6fc;
+  white-space: nowrap;
+}
+.tg-title-block h2 span {
+  color: var(--primary);
+}
+.tg-title-sub {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+/* 国家 / 发射场快速检索 */
+.tg-search-wrap {
+  position: relative;
+  width: 224px;
+  flex-shrink: 0;
+}
+.tg-search-input {
+  width: 100%;
+  height: 36px;
+  padding: 0 32px 0 32px;
+  background: rgba(9, 15, 25, 0.86);
+  border: 1px solid rgba(150, 180, 210, 0.18);
+  border-radius: 8px;
+  color: #eef6fc;
+  font-family: var(--font);
+  font-size: 12px;
+  outline: none;
+  backdrop-filter: blur(12px);
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+.tg-search-input::placeholder {
+  color: rgba(156, 182, 206, 0.65);
+}
+.tg-search-input:focus {
+  border-color: rgba(108, 182, 232, 0.65);
+  background: rgba(11, 19, 31, 0.94);
+}
+.tg-search-icon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 14px;
+  height: 14px;
+  color: var(--dim);
+  pointer-events: none;
+}
+.tg-search-clear {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  border: 0;
+  background: transparent;
+  color: var(--dim);
+  cursor: pointer;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  font-size: 13px;
+}
+.tg-search-clear.show { display: flex; }
+.tg-search-clear:hover { color: #fff; background: rgba(150, 180, 210, 0.14); }
+
+.tg-search-results {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  max-height: 280px;
+  overflow-y: auto;
+  background: rgba(8, 14, 24, 0.96);
+  border: 1px solid rgba(108, 182, 232, 0.26);
+  border-radius: 8px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  display: none;
+  z-index: 30;
+}
+.tg-search-results.open { display: block; }
+.tg-sr-item {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 12px;
+  border-bottom: 1px solid rgba(150, 180, 210, 0.07);
+}
+.tg-sr-item:last-child { border-bottom: 0; }
+.tg-sr-item:hover, .tg-sr-item:focus-visible {
+  background: rgba(108, 182, 232, 0.14);
+  outline: none;
+}
+.tg-sr-kind {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--primary);
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid rgba(108, 182, 232, 0.28);
+  white-space: nowrap;
+}
+.tg-sr-kind.site {
+  color: var(--warn);
+  border-color: rgba(230, 180, 92, 0.35);
+}
+.tg-sr-empty {
+  padding: 12px;
+  font-size: 12px;
+  color: var(--dim);
+  text-align: center;
+}
+
+/* 顶部右侧：三视图分段器 + 图层开关 */
+.tg-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.tg-seg {
+  display: inline-flex;
+  background: rgba(9, 15, 25, 0.86);
+  border: 1px solid rgba(150, 180, 210, 0.18);
+  border-radius: 8px;
+  padding: 3px;
+  gap: 2px;
+  backdrop-filter: blur(12px);
+}
+.tg-seg-btn {
+  border: 0;
+  background: transparent;
+  color: var(--dim);
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 500;
+  padding: 5px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.2s ease, background 0.2s ease;
+}
+.tg-seg-btn:hover { color: #eef6fc; }
+.tg-seg-btn.on {
+  color: #f4faff;
+  background: rgba(108, 182, 232, 0.2);
+}
+
+.tg-layers {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(9, 15, 25, 0.86);
+  border: 1px solid rgba(150, 180, 210, 0.16);
+  border-radius: 8px;
+  padding: 3px;
+  backdrop-filter: blur(12px);
+}
+.tg-layer-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--dim);
+  font-size: 11px;
+  padding: 5px 7px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.2s, background 0.2s, border-color 0.2s;
+}
+.tg-layer-btn .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(150, 180, 210, 0.35);
+  transition: background 0.2s;
+}
+.tg-layer-btn:hover { color: #eef6fc; }
+.tg-layer-btn.on {
+  color: #e9f4fc;
+  background: rgba(108, 182, 232, 0.12);
+  border-color: rgba(108, 182, 232, 0.28);
+}
+.tg-layer-btn.on .dot { background: var(--primary); }
+.tg-layer-btn[data-layer="sites"].on .dot { background: var(--warn); }
+.tg-layer-btn[data-layer="cities"].on .dot { background: var(--good); }
+.tg-layer-btn[data-action="pick-obs"].on {
+  color: #ffd5d5;
+  background: rgba(232, 120, 120, 0.18);
+  border-color: rgba(232, 120, 120, 0.45);
+}
+.tg-layer-btn[data-action="pick-obs"].on .dot { background: var(--danger); }
+
+/* ── 左侧悬浮速览榜单（可折叠） ── */
+.tg-rail {
+  position: absolute;
+  top: 68px;
+  left: 20px;
+  bottom: 52px;
+  width: 248px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  background: rgba(9, 15, 25, 0.82);
+  border: 1px solid rgba(150, 180, 210, 0.15);
+  border-radius: 10px;
+  backdrop-filter: blur(14px);
+  overflow: hidden;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+}
+.tg-rail.collapsed {
+  transform: translateX(calc(-100% - 24px));
+  opacity: 0;
+  pointer-events: none;
+}
+
+.tg-rail-toggle {
+  position: absolute;
+  top: 68px;
+  left: 20px;
+  z-index: 11;
+  display: none;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 11px;
+  background: rgba(9, 15, 25, 0.88);
+  border: 1px solid rgba(108, 182, 232, 0.3);
+  border-radius: 8px;
+  color: var(--accent);
+  font-size: 11px;
+  cursor: pointer;
+  backdrop-filter: blur(12px);
+}
+.tg-rail-toggle.show { display: inline-flex; }
+
+.tg-rail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px 8px;
+  border-bottom: 1px solid rgba(150, 180, 210, 0.11);
+}
+.tg-rail-tabs {
+  display: flex;
+  gap: 4px;
+}
+.tg-rail-tab {
+  border: 0;
+  background: transparent;
+  color: var(--dim);
+  font-size: 11px;
+  font-weight: 500;
+  padding: 4px 8px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.tg-rail-tab.on {
+  color: #eef6fc;
+  background: rgba(108, 182, 232, 0.16);
+}
+.tg-icon-btn {
+  width: 24px;
+  height: 24px;
+  border: 1px solid rgba(150, 180, 210, 0.16);
+  background: transparent;
+  color: var(--dim);
+  border-radius: 6px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.2s, border-color 0.2s, background 0.2s;
+}
+.tg-icon-btn:hover {
+  color: #fff;
+  border-color: rgba(108, 182, 232, 0.45);
+  background: rgba(108, 182, 232, 0.1);
+}
+
+.tg-rail-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px 8px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(108, 182, 232, 0.28) transparent;
+}
+.tg-rail-row {
+  width: 100%;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text);
+  padding: 7px 9px;
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.18s ease, border-color 0.18s ease;
+  margin-bottom: 3px;
+}
+.tg-rail-row:hover {
+  background: rgba(108, 182, 232, 0.09);
+}
+.tg-rail-row.active {
+  background: rgba(108, 182, 232, 0.15);
+  border-color: rgba(108, 182, 232, 0.34);
+}
+.tg-rail-name {
+  font-size: 12px;
+  color: #eaf3fb;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tg-rail-sub {
+  font-size: 10px;
+  color: var(--dim);
+  margin-top: 1px;
+}
+.tg-rail-val {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tg-rail-val.site {
+  font-size: 10px;
+  color: var(--warn);
+}
+
+/* 卫星筛选条（置于左侧栏底部） */
+.tg-sat-filter {
+  padding: 8px 10px;
+  border-top: 1px solid rgba(150, 180, 210, 0.11);
+  background: rgba(6, 11, 19, 0.65);
+}
+.tg-sf-label {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--dim);
+  margin-bottom: 6px;
+  display: flex;
+  justify-content: space-between;
+}
+.tg-sf-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.tg-sf-pill {
+  border: 1px solid rgba(150, 180, 210, 0.18);
+  background: transparent;
+  color: var(--dim);
+  font-size: 10px;
+  padding: 3px 7px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.tg-sf-pill.on {
+  color: #eef6fc;
+  background: rgba(108, 182, 232, 0.2);
+  border-color: rgba(108, 182, 232, 0.45);
+}
+
+/* ── 右侧国家/目标情报抽屉 ── */
+.tg-drawer {
+  position: absolute;
+  top: 68px;
+  right: 20px;
+  bottom: 52px;
+  width: 348px;
+  z-index: 11;
+  display: flex;
+  flex-direction: column;
+  background: rgba(9, 15, 25, 0.88);
+  border: 1px solid rgba(150, 180, 210, 0.18);
+  border-radius: 10px;
+  backdrop-filter: blur(16px);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.48);
+  overflow: hidden;
+  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+}
+.tg-drawer.closed {
+  transform: translateX(calc(100% + 28px));
+  opacity: 0;
+  pointer-events: none;
+}
+
+.tg-drawer-head {
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid rgba(150, 180, 210, 0.12);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.tg-dh-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.tg-dh-title h3 {
+  font-family: var(--display);
+  font-size: 18px;
+  font-weight: 600;
+  color: #f3f9ff;
+  line-height: 1.2;
+}
+.tg-iso-pill {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--primary);
+  background: rgba(108, 182, 232, 0.12);
+  border: 1px solid rgba(108, 182, 232, 0.32);
+  padding: 1px 7px;
+  border-radius: 4px;
+}
+.tg-dh-meta {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--dim);
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tg-drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(108, 182, 232, 0.3) transparent;
+}
+
+/* 主行动按钮：设为观测点 */
+.tg-action-row {
+  display: flex;
+  gap: 8px;
+}
+.tg-btn-primary {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 36px;
+  border-radius: 7px;
+  border: 1px solid rgba(108, 182, 232, 0.45);
+  background: rgba(108, 182, 232, 0.16);
+  color: #f2f9ff;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s, transform 0.15s;
+}
+.tg-btn-primary:hover {
+  background: rgba(108, 182, 232, 0.26);
+  border-color: rgba(108, 182, 232, 0.72);
+}
+.tg-btn-primary:active { transform: scale(0.98); }
+.tg-btn-ghost {
+  height: 36px;
+  padding: 0 11px;
+  border-radius: 7px;
+  border: 1px solid rgba(150, 180, 210, 0.2);
+  background: transparent;
+  color: var(--label);
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tg-btn-ghost:hover {
+  color: #fff;
+  border-color: rgba(108, 182, 232, 0.45);
+}
+
+/* 核心遥测读数条（非模板卡片堆叠，紧凑数据表风格） */
+.tg-metrics-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.tg-metric {
+  background: rgba(5, 10, 18, 0.72);
+  border: 1px solid rgba(150, 180, 210, 0.12);
+  border-radius: 7px;
+  padding: 9px 10px;
+}
+.tg-metric-k {
+  font-size: 10px;
+  color: var(--dim);
+  display: block;
+  margin-bottom: 3px;
+}
+.tg-metric-v {
+  font-family: var(--mono);
+  font-size: 15px;
+  font-weight: 600;
+  color: #f0f7fe;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+.tg-metric-v.accent { color: var(--primary); }
+.tg-metric-v.good { color: var(--good); }
+.tg-metric-s {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--dim);
+  margin-top: 2px;
+  display: block;
+}
+
+.tg-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tg-sec-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 600;
+  color: #ddeaf6;
+  padding-bottom: 5px;
+  border-bottom: 1px solid rgba(150, 180, 210, 0.11);
+}
+.tg-sec-tag {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--dim);
+}
+
+.tg-kv-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+}
+.tg-kv {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  line-height: 1.45;
+  min-width: 0;
+}
+.tg-kv .k { color: var(--dim); flex-shrink: 0; }
+.tg-kv .k:only-child { flex-shrink: 1; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.tg-kv .v { color: #e8f2fc; text-align: right; min-width: 0; overflow-wrap: anywhere; }
+
+.tg-bullets {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tg-bullets li {
+  position: relative;
+  padding-left: 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #cfe0ef;
+}
+.tg-bullets li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 7px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+
+.tg-site-chip {
+  width: 100%;
+  border: 1px solid rgba(230, 180, 92, 0.24);
+  background: rgba(230, 180, 92, 0.06);
+  border-radius: 7px;
+  padding: 8px 10px;
+  text-align: left;
+  cursor: pointer;
+  color: var(--text);
+  transition: background 0.2s, border-color 0.2s;
+}
+.tg-site-chip:hover {
+  background: rgba(230, 180, 92, 0.13);
+  border-color: rgba(230, 180, 92, 0.5);
+}
+.tg-site-chip-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #f6e7c8;
+}
+.tg-site-chip-sub {
+  font-size: 11px;
+  color: var(--dim);
+  margin-top: 3px;
+}
+
+/* ISS / 天宫过境预测列表 + 肉眼可见标识 */
+.tg-pass-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.tg-pass-switch {
+  display: inline-flex;
+  background: rgba(5, 10, 18, 0.8);
+  border: 1px solid rgba(150, 180, 210, 0.16);
+  border-radius: 6px;
+  padding: 2px;
+  gap: 2px;
+}
+.tg-pass-sw-btn {
+  border: 0;
+  background: transparent;
+  color: var(--dim);
+  font-size: 10px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.tg-pass-sw-btn.on {
+  color: #f2f9ff;
+  background: rgba(108, 182, 232, 0.22);
+}
+.tg-copy-btn {
+  border: 1px solid rgba(108, 182, 232, 0.3);
+  background: rgba(108, 182, 232, 0.08);
+  color: var(--accent);
+  font-size: 10px;
+  padding: 3px 8px;
+  border-radius: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tg-copy-btn:hover { background: rgba(108, 182, 232, 0.18); }
+
+.tg-pass-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 7px 9px;
+  background: rgba(5, 10, 18, 0.65);
+  border: 1px solid rgba(150, 180, 210, 0.11);
+  border-radius: 6px;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 4px;
+}
+.tg-pass-row.visible {
+  border-color: rgba(79, 209, 165, 0.36);
+  background: rgba(79, 209, 165, 0.07);
+}
+.tg-pass-row .t { color: var(--accent); }
+.tg-pass-row .m { color: #eef6fc; }
+.tg-pass-row .e { color: var(--good); }
+.tg-vis-pill {
+  font-family: var(--font);
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+.tg-vis-pill.yes {
+  color: #7ff0c6;
+  background: rgba(79, 209, 165, 0.16);
+  border: 1px solid rgba(79, 209, 165, 0.42);
+}
+.tg-vis-pill.no {
+  color: var(--dim);
+  border: 1px solid rgba(150, 180, 210, 0.16);
+}
+
+/* 测距与轨道动力学工具控件 */
+.tg-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.tg-preset-btn {
+  border: 1px solid rgba(150, 180, 210, 0.2);
+  background: rgba(6, 12, 22, 0.72);
+  color: var(--label);
+  font-size: 11px;
+  padding: 4px 8px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.tg-preset-btn:hover, .tg-preset-btn.on {
+  color: #f2f9ff;
+  border-color: rgba(108, 182, 232, 0.5);
+  background: rgba(108, 182, 232, 0.16);
+}
+.tg-slider-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  background: rgba(5, 10, 18, 0.72);
+  border: 1px solid rgba(150, 180, 210, 0.14);
+  border-radius: 7px;
+}
+.tg-slider-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 12px;
+}
+.tg-slider-top b {
+  font-family: var(--mono);
+  font-size: 15px;
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+}
+.tg-range {
+  width: 100%;
+  accent-color: #6cb6e8;
+  cursor: pointer;
+}
+.tg-grav-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+.tg-grav-cell {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 9px;
+  background: rgba(5, 10, 18, 0.68);
+  border: 1px solid rgba(150, 180, 210, 0.11);
+  border-radius: 6px;
+  font-size: 11px;
+}
+.tg-grav-cell b {
+  font-family: var(--mono);
+  color: #eef6fc;
+  font-variant-numeric: tabular-nums;
+}
+.tg-layer-btn[data-action="measure"].on,
+.tg-layer-btn[data-action="calc"].on {
+  color: #f2f9ff;
+  background: rgba(108, 182, 232, 0.22);
+  border-color: rgba(108, 182, 232, 0.52);
+}
+.tg-layer-btn[data-action="measure"].on .dot,
+.tg-layer-btn[data-action="calc"].on .dot { background: var(--accent); }
+
+/* ── 悬停浮标 Tooltip ── */
+.tg-tooltip {
+  position: absolute;
+  z-index: 25;
+  pointer-events: none;
+  padding: 6px 10px;
+  background: rgba(7, 13, 22, 0.94);
+  border: 1px solid rgba(108, 182, 232, 0.36);
+  border-radius: 6px;
+  font-size: 12px;
+  color: #eef6fc;
+  white-space: nowrap;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  transform: translate(14px, -50%);
+  transition: opacity 0.12s ease;
+}
+.tg-tooltip.show { opacity: 1; }
+.tg-tooltip .sub {
+  display: block;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--primary);
+  margin-top: 1px;
+}
+
+/* ── 标定观测点 / 测距提示横幅（居中于左右侧栏安全空隙，永不遮挡按钮或抽屉） ── */
+.tg-pick-banner {
+  position: absolute;
+  bottom: 54px;
+  left: calc(50% - 50px);
+  transform: translateX(-50%);
+  max-width: min(440px, calc(100% - 390px));
+  z-index: 20;
+  display: none;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  background: rgba(18, 13, 20, 0.94);
+  border: 1px solid rgba(232, 120, 120, 0.48);
+  border-radius: 8px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #ffe0e0;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+.tg-pick-banner span { min-width: 0; white-space: normal; }
+.tg-pick-banner.show { display: inline-flex; }
+.tg-pick-banner button {
+  border: 1px solid rgba(232, 120, 120, 0.45);
+  background: transparent;
+  color: #ffd0d0;
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* ── 底部态势状态栏 ── */
+.tg-bottombar {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  bottom: 12px;
+  z-index: 12;
+  height: 32px;
+  padding: 0 12px;
+  background: rgba(9, 15, 25, 0.84);
+  border: 1px solid rgba(150, 180, 210, 0.14);
+  border-radius: 7px;
+  backdrop-filter: blur(12px);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--dim);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.tg-stat-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.tg-stat-item b {
+  color: #e6f2fc;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.tg-stat-sep {
+  width: 1px;
+  height: 12px;
+  background: rgba(150, 180, 210, 0.18);
+  flex-shrink: 0;
+}
+.tg-bottom-actions {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.tg-stat-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.tg-mini-btn {
+  border: 1px solid rgba(150, 180, 210, 0.22);
+  background: rgba(108, 182, 232, 0.06);
+  color: var(--label);
+  font-family: var(--font);
+  font-size: 10px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.18s, background 0.18s, border-color 0.18s;
+}
+.tg-mini-btn:hover {
+  color: #f2f9ff;
+  border-color: rgba(108, 182, 232, 0.5);
+  background: rgba(108, 182, 232, 0.16);
+}
+.tg-mini-btn.on {
+  color: #f2f9ff;
+  border-color: rgba(108, 182, 232, 0.6);
+  background: rgba(108, 182, 232, 0.24);
+}
+.tg-legend-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+/* ── 键盘焦点环与选区细节 ── */
+#pg-2 button:focus-visible,
+#pg-2 input:focus-visible {
+  outline: 2px solid rgba(108, 182, 232, 0.72);
+  outline-offset: 2px;
+}
+#pg-2 ::selection {
+  background: rgba(108, 182, 232, 0.28);
+  color: #fff;
+}
+
+/* ── 响应式适配（1440px 单行顶栏，笔记本/平板/手机零重叠） ── */
+@media (max-width: 1580px) {
+  .tg-title-sub { display: none; }
+}
+@media (max-width: 1320px) {
+  .tg-rail, .tg-rail-toggle, .tg-drawer { top: 106px; }
+}
+@media (max-width: 1180px) {
+  .tg-topbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .tg-brand-group {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .tg-search-wrap {
+    flex: 1;
+    width: auto;
+    min-width: 150px;
+    max-width: 340px;
+  }
+  .tg-controls {
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .tg-controls::-webkit-scrollbar { display: none; }
+  .tg-rail, .tg-rail-toggle, .tg-drawer { top: 108px; }
+  .tg-stat-right { display: none; }
+}
+@media (max-width: 1120px) {
+  .tg-rail { width: 214px; }
+  .tg-drawer { width: 312px; }
+  .tg-pick-banner {
+    left: 20px;
+    transform: none;
+    max-width: calc(100% - 356px);
+  }
+}
+@media (max-width: 960px) {
+  .tg-stat-hide-sm { display: none; }
+}
+
+@media (max-width: 820px) {
+  .tg-topbar {
+    top: 10px;
+    left: 10px;
+    right: 48px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .tg-brand-group {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .tg-title-block {
+    padding: 5px 10px;
+  }
+  .tg-title-block h2 { font-size: 13px; }
+  .tg-search-wrap {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+  }
+  .tg-search-input { height: 32px; font-size: 11px; }
+  .tg-controls {
+    justify-content: flex-start;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    padding-bottom: 2px;
+  }
+  .tg-rail {
+    top: 132px;
+    left: 10px;
+    width: min(260px, calc(100% - 20px));
+    bottom: 50px;
+    z-index: 15;
+  }
+  .tg-rail-toggle {
+    top: 132px;
+    left: 10px;
+  }
+  .tg-drawer {
+    top: auto;
+    left: 10px;
+    right: 10px;
+    bottom: 48px;
+    width: auto;
+    height: 44vh;
+    max-height: 380px;
+  }
+  .tg-drawer.closed {
+    transform: translateY(calc(100% + 60px));
+  }
+  .tg-pick-banner {
+    top: 132px;
+    bottom: auto;
+    left: 10px;
+    right: 10px;
+    transform: none;
+    max-width: none;
+    padding: 6px 10px;
+    font-size: 11px;
+  }
+  .tg-pick-banner.show ~ .tg-rail-toggle {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .tg-bottombar {
+    left: 10px;
+    right: 10px;
+    bottom: 8px;
+    font-size: 10px;
+    gap: 6px;
+    padding: 0 8px;
+  }
+  .tg-stat-hide-xs { display: none; }
+  .tg-mini-btn { padding: 0 6px; font-size: 10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tg-rail, .tg-drawer, .tg-tooltip { transition: none; }
+}

@@ -50,8 +50,32 @@ def _build_marker(resp):
 BASE_DIR = Path(__file__).parent
 WEB_DIR    = BASE_DIR / "web"                    # 前端页面与静态资源
 STATIC_DIR = WEB_DIR / "static"                  # /static/<path> 路由的物理目录
-SAT_CACHE_FILE = BASE_DIR / ".satellite_cache.json"  # 持久缓存，避免限流时无数据
-SATCAT_STATS_FILE = BASE_DIR / ".satcat_owners.json"  # SATCAT 权威国别聚合缓存（仅几十项，体积小）
+IS_VERCEL  = bool(os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"))
+# Vercel Serverless 的部署目录为只读文件系统，运行时缓存写入统一落盘到 /tmp；
+# 读取时优先查运行时缓存，未命中则回退读取随仓库打包的只读基准缓存。
+if IS_VERCEL:
+    CACHE_DIR = Path("/tmp/orbiteye_cache")
+    try:
+        CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    except Exception:
+        CACHE_DIR = Path("/tmp")
+else:
+    CACHE_DIR = BASE_DIR
+
+SAT_CACHE_FILE         = CACHE_DIR / ".satellite_cache.json"
+SAT_CACHE_BUNDLED      = BASE_DIR / ".satellite_cache.json"
+SATCAT_STATS_FILE      = CACHE_DIR / ".satcat_owners.json"
+SATCAT_STATS_BUNDLED   = BASE_DIR / ".satcat_owners.json"
+
+def _read_cache_json(runtime_path, bundled_path):
+    """只读安全读取：优先运行时 /tmp 缓存，其次仓库基准缓存"""
+    for p in (runtime_path, bundled_path):
+        try:
+            if p and p.exists():
+                return json.loads(p.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+    return None
 
 # ── 配置（从环境变量 / .env 读取，避免硬编码密钥） ──────────────
 def _load_env(path=BASE_DIR / ".env"):
@@ -124,52 +148,124 @@ def wind_beaufort(kmh):
     level = next((i for i, v in enumerate(limits, 1) if kmh < v), 13)
     return str(level) if level <= 12 else "12+"
 
-def predict_passes():
-    """ISS 过境预测 (简化数学模型，预设观测点: 澳门)"""
+def _sun_unit_vec_utc(dt_utc):
+    """计算指定 UTC 时刻的太阳地固系单位向量（用于昼夜与空间站肉眼可见判定）"""
+    day_of_year = dt_utc.timetuple().tm_yday + (dt_utc.hour * 3600 + dt_utc.minute * 60 + dt_utc.second) / 86400.0
+    dec_rad = math.radians(-23.44 * math.cos((2.0 * math.pi / 365.24) * (day_of_year + 10.0)))
+    utc_hours = dt_utc.hour + dt_utc.minute / 60.0 + dt_utc.second / 3600.0
+    lon_rad = math.radians(((12.0 - utc_hours) * 15.0 + 180.0) % 360.0 - 180.0)
+    return (
+        math.cos(dec_rad) * math.cos(lon_rad),
+        math.cos(dec_rad) * math.sin(lon_rad),
+        math.sin(dec_rad),
+    )
+
+def _latlon_unit_vec(lat_deg, lon_deg):
+    la = math.radians(lat_deg); lo = math.radians(lon_deg)
+    return (math.cos(la) * math.cos(lo), math.cos(la) * math.sin(lo), math.sin(la))
+
+def _eval_pass_visibility(obs_lat, obs_lon, sat_lat, sat_lon, sat_alt_km, dt_utc):
+    """基于太阳高度角 + 地球圆柱阴影模型判断空间站过境是否肉眼可见"""
+    sx, sy, sz = _sun_unit_vec_utc(dt_utc)
+    ox, oy, oz = _latlon_unit_vec(obs_lat, obs_lon)
+    # 地面太阳高度角
+    sun_elev = math.degrees(math.asin(max(-1.0, min(1.0, ox * sx + oy * sy + oz * sz))))
+    # 空间站位置矢量（km）
+    r_sat = 6371.0 + sat_alt_km
+    px, py, pz = _latlon_unit_vec(sat_lat, sat_lon)
+    px *= r_sat; py *= r_sat; pz *= r_sat
+    proj = px * sx + py * sy + pz * sz
+    if proj > 0.0:
+        sat_sunlit = True
+    else:
+        perp_sq = max(0.0, r_sat * r_sat - proj * proj)
+        sat_sunlit = math.sqrt(perp_sq) > 6371.0
+    if sun_elev >= -4.0:
+        return False, "白昼不可见", round(sun_elev, 1)
+    if sat_sunlit:
+        return True, "肉眼可见（受照过境）", round(sun_elev, 1)
+    return False, "地影掩食", round(sun_elev, 1)
+
+def _predict_passes_core(obs_lat, obs_lon, start_lat=None, start_lon=None, max_passes=6, target="iss"):
+    """通用空间站过境预测（支持 ISS 51.6°/408km 与天宫 CSS 41.5°/392km，含肉眼可见判定）"""
+    is_css = (str(target).lower() == "css")
+    inclination = 41.5 if is_css else 51.6
+    period_min = 92.0 if is_css else 92.68
+    sat_alt_km = 392.0 if is_css else 408.0
+
     passes = []
-    period_sec = 92.68 * 60
-    ang_vel = 360.0 / period_sec
-    sim_lat, sim_lon, sim_t = MACAO_LAT, MACAO_LON, 0
-    lat_step = ang_vel * 60 * math.cos(math.radians(51.6))
-    lon_step = ang_vel * 60 * math.sin(math.radians(51.6))
+    earth_rot_deg_per_min = 360.0 / 1436.07
+    now_utc = datetime.now(timezone.utc)
+    if (not is_css) and start_lat is not None and start_lon is not None:
+        clamped = max(-(inclination - 0.1), min(inclination - 0.1, float(start_lat)))
+        phase0 = math.asin(clamped / inclination)
+        lon0 = float(start_lon)
+    else:
+        mins_day = now_utc.hour * 60 + now_utc.minute + (19.0 if is_css else 0.0)
+        phase0 = (mins_day / period_min) * 2.0 * math.pi
+        lon0 = ((mins_day * (3.72 if is_css else 3.63)) % 360.0) - 180.0
+
     win_start = None
     win_min_d = float('inf')
-    for _ in range(1440):
-        sim_lat += lat_step; sim_lon += lon_step
-        if sim_lon > 180: sim_lon -= 360
-        elif sim_lon < -180: sim_lon += 360
-        if abs(sim_lat) > 55: lat_step *= -1
-        sim_t += 60
-        d = macao_dist(sim_lat, sim_lon)
-        if d < 1500:
-            if win_start is None: win_start = sim_t
-            if d < win_min_d: win_min_d = d
+    win_best_lat, win_best_lon, win_best_m = 0.0, 0.0, 0
+    for m in range(1, 2161):
+        phase = phase0 + (m / period_min) * 2.0 * math.pi
+        sim_lat = inclination * math.sin(phase)
+        d_lon = (m / period_min) * 360.0 * 0.96 - m * earth_rot_deg_per_min
+        sim_lon = ((lon0 + d_lon + 180.0) % 360.0) - 180.0
+        d = haversine(sim_lat, sim_lon, obs_lat, obs_lon)
+        if d < 1500.0:
+            if win_start is None:
+                win_start = m * 60
+            if d < win_min_d:
+                win_min_d = d
+                win_best_lat, win_best_lon, win_best_m = sim_lat, sim_lon, m
         else:
             if win_start is not None:
-                dur = sim_t - win_start
+                dur = m * 60 - win_start
                 if dur >= 120:
-                    utc_time = datetime.now(timezone.utc)+timedelta(seconds=win_start)
+                    utc_time = now_utc + timedelta(seconds=win_start)
+                    mid_utc = now_utc + timedelta(minutes=win_best_m)
+                    elev = round(max(5.0, min(89.0, math.degrees(math.atan2(sat_alt_km, max(win_min_d, 10.0))))), 1)
+                    vis, vis_txt, sun_el = _eval_pass_visibility(obs_lat, obs_lon, win_best_lat, win_best_lon, sat_alt_km, mid_utc)
                     passes.append({
-                        "start_in_minutes": round(win_start/60,1),
-                        "duration_minutes": round(dur/60,1),
-                        "min_distance_km": round(win_min_d,1),
-                        "start_time_hkt": (utc_time+timedelta(hours=8)).strftime("%Y-%m-%d %H:%M:%S HKT"),
+                        "start_in_minutes": round(win_start / 60.0, 1),
+                        "duration_minutes": round(dur / 60.0, 1),
+                        "min_distance_km": round(win_min_d, 1),
+                        "max_elevation_deg": elev,
+                        "visible": vis,
+                        "visibility_label": vis_txt,
+                        "sun_elevation_deg": sun_el,
+                        "start_time_utc": utc_time.strftime("%Y-%m-%d %H:%M UTC"),
+                        "start_time_hkt": (utc_time + timedelta(hours=8)).strftime("%Y-%m-%d %H:%M:%S HKT"),
                     })
                 win_start = None
                 win_min_d = float('inf')
-        if len(passes) >= 6: break
-    # 如果循环结束时仍在窗口中
-    if win_start is not None:
-        dur = sim_t - win_start
+        if len(passes) >= max_passes:
+            break
+    if win_start is not None and len(passes) < max_passes:
+        dur = 2160 * 60 - win_start
         if dur >= 120:
-            utc_time = datetime.now(timezone.utc)+timedelta(seconds=win_start)
+            utc_time = now_utc + timedelta(seconds=win_start)
+            mid_utc = now_utc + timedelta(minutes=win_best_m)
+            elev = round(max(5.0, min(89.0, math.degrees(math.atan2(sat_alt_km, max(win_min_d, 10.0))))), 1)
+            vis, vis_txt, sun_el = _eval_pass_visibility(obs_lat, obs_lon, win_best_lat, win_best_lon, sat_alt_km, mid_utc)
             passes.append({
-                "start_in_minutes": round(win_start/60,1),
-                "duration_minutes": round(dur/60,1),
-                "min_distance_km": round(win_min_d,1),
-                "start_time_hkt": (utc_time+timedelta(hours=8)).strftime("%Y-%m-%d %H:%M:%S HKT"),
+                "start_in_minutes": round(win_start / 60.0, 1),
+                "duration_minutes": round(dur / 60.0, 1),
+                "min_distance_km": round(win_min_d, 1),
+                "max_elevation_deg": elev,
+                "visible": vis,
+                "visibility_label": vis_txt,
+                "sun_elevation_deg": sun_el,
+                "start_time_utc": utc_time.strftime("%Y-%m-%d %H:%M UTC"),
+                "start_time_hkt": (utc_time + timedelta(hours=8)).strftime("%Y-%m-%d %H:%M:%S HKT"),
             })
     return passes
+
+def predict_passes():
+    """ISS 过境预测 (简化数学模型，预设观测点: 澳门)"""
+    return _predict_passes_core(MACAO_LAT, MACAO_LON, last_iss.get("lat"), last_iss.get("lon"), max_passes=6, target="iss")
 
 def moon_phase():
     """計算當前月相 — 使用朔望月數學模型"""
@@ -219,7 +315,13 @@ def solar():
 
 @app.route('/static/<path:filename>')
 def static_files(filename):
-    return send_from_directory(str(STATIC_DIR), filename)
+    resp = send_from_directory(str(STATIC_DIR), filename)
+    # Vercel 边缘 CDN 缓存头：贴图与离线国界矢量长缓存，CSS/JS 1小时浏览器+24小时边缘缓存
+    if filename.startswith(('textures/', 'data/')):
+        resp.headers['Cache-Control'] = 'public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400'
+    else:
+        resp.headers['Cache-Control'] = 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=3600'
+    return resp
 
 # [卡片1] ISS 实时位置 + 与澳门的直线距离（澳门只是用来比对的一个参考点，并非测控站）
 def _build_iss(lat, lon, ts, src):
@@ -835,15 +937,11 @@ def _satcat_stats():
     if _SATCAT_CACHE["data"] and now - _SATCAT_CACHE["time"] < SATCAT_TTL:
         return _SATCAT_CACHE["data"]
 
-    # 磁盘缓存（跨冷启动保留，避免 Vercel 每次重新拉 5.8MB）
-    try:
-        if SATCAT_STATS_FILE.exists():
-            saved = json.loads(SATCAT_STATS_FILE.read_text(encoding="utf-8"))
-            if saved.get("data") and now - saved.get("time", 0) < SATCAT_TTL:
-                _SATCAT_CACHE = saved
-                return saved["data"]
-    except Exception:
-        pass
+    # 磁盘缓存（优先运行时 /tmp，其次仓库预置只读缓存，兼容 Vercel 只读文件系统）
+    saved = _read_cache_json(SATCAT_STATS_FILE, SATCAT_STATS_BUNDLED)
+    if saved and saved.get("data") and now - saved.get("time", 0) < SATCAT_TTL:
+        _SATCAT_CACHE = saved
+        return saved["data"]
 
     # 网络拉取权威编目
     try:
@@ -1873,17 +1971,349 @@ def api_planet_info():
     return jsonify({"planet": planet, "info": f"{planet} | 数据暂时不可用。", "source": "error", "_source": "error"})
 
 # ═══════════════════════════════════════════════════
+#  [新] 全球轨道态势页（Tactical Globe）接口集合
+# ═══════════════════════════════════════════════════
+_SPACE_PROFILES_CACHE = None
+_COUNTRY_WX_CACHE = {}  # key: "lat,lon" -> {"data": ..., "time": ts}
+
+def _load_space_profiles():
+    global _SPACE_PROFILES_CACHE
+    if _SPACE_PROFILES_CACHE is not None:
+        return _SPACE_PROFILES_CACHE
+    try:
+        p = STATIC_DIR / "data" / "space_profiles.json"
+        with open(p, "r", encoding="utf-8") as f:
+            _SPACE_PROFILES_CACHE = json.load(f)
+    except Exception:
+        _SPACE_PROFILES_CACHE = {"profiles": {}, "launch_sites": []}
+    return _SPACE_PROFILES_CACHE
+
+def _get_current_iss_coords():
+    """获取当前 ISS 坐标（优先复用内存缓存，避免重复阻塞上游）"""
+    if last_iss.get("lat") is not None and last_iss.get("lon") is not None:
+        return float(last_iss["lat"]), float(last_iss["lon"]), "live-cache"
+    data = safe_fetch("https://api.wheretheiss.at/v1/satellites/25544", timeout=4)
+    if data and data.get("latitude") is not None:
+        lat = float(data["latitude"]); lon = float(data["longitude"])
+        last_iss["lat"], last_iss["lon"], last_iss["ts"] = lat, lon, int(data.get("timestamp", time.time()))
+        return lat, lon, "live"
+    # 按 UTC 轨道相位推算兜底
+    now_utc = datetime.now(timezone.utc)
+    mins = now_utc.hour * 60 + now_utc.minute + now_utc.second / 60.0
+    phase = (mins / 92.68) * 2.0 * math.pi
+    lat = round(51.6 * math.sin(phase), 4)
+    lon = round(((mins * 3.63) % 360.0) - 180.0, 4)
+    return lat, lon, "local"
+
+def _wmo_to_cn_global(code):
+    if code is None:
+        return "多云"
+    mapping = {
+        0: "晴", 1: "晴", 2: "多云", 3: "阴",
+        45: "雾", 48: "雾凇", 51: "小雨", 53: "毛毛雨", 55: "毛毛雨",
+        61: "小雨", 63: "雨", 65: "大雨", 71: "小雪", 73: "雪", 75: "大雪",
+        80: "阵雨", 81: "阵雨", 82: "大阵雨", 95: "雷暴",
+    }
+    return mapping.get(code, "多云")
+
+def _compute_observing_grade(wx_text, cloud_pct, moon_illum):
+    score = 86
+    if cloud_pct is not None:
+        score -= int(cloud_pct * 0.52)
+    elif any(k in (wx_text or "") for k in ("雨", "雪", "雷", "雾")):
+        score -= 42
+    elif "阴" in (wx_text or ""):
+        score -= 28
+    elif "多云" in (wx_text or ""):
+        score -= 14
+    score -= int((moon_illum or 0) * 0.16)
+    score = max(12, min(98, score))
+    if score >= 82:
+        grade = "A+ 极佳"
+    elif score >= 68:
+        grade = "A 良好"
+    elif score >= 52:
+        grade = "B 适中"
+    else:
+        grade = "C 欠佳"
+    return score, grade
+
+def _fetch_point_weather(lat, lon):
+    key = f"{round(lat, 1)},{round(lon, 1)}"
+    now = time.time()
+    cached = _COUNTRY_WX_CACHE.get(key)
+    if cached and (now - cached["time"]) < 600:
+        return cached["data"]
+    mp = moon_phase()
+    try:
+        wx_data = safe_fetch(
+            f"https://api.open-meteo.com/v1/forecast?latitude={lat:.3f}&longitude={lon:.3f}"
+            f"&current=temperature_2m,relative_humidity_2m,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m",
+            timeout=2.5
+        )
+        if wx_data and wx_data.get("current"):
+            c = wx_data["current"]
+            wx_cn = _wmo_to_cn_global(c.get("weather_code"))
+            cloud_pct = c.get("cloud_cover")
+            obs_score, obs_grade = _compute_observing_grade(wx_cn, cloud_pct, mp["illumination_pct"])
+            res = {
+                "temp": round(c.get("temperature_2m", 20)),
+                "humidity": c.get("relative_humidity_2m", 55),
+                "weather": wx_cn,
+                "cloud_cover": cloud_pct,
+                "wind_dir": deg_to_wind_dir(c.get("wind_direction_10m")),
+                "wind_power": wind_beaufort(c.get("wind_speed_10m", 8)),
+                "observing_score": obs_score,
+                "observing_grade": obs_grade,
+                "_source": "open-meteo",
+            }
+            _COUNTRY_WX_CACHE[key] = {"data": res, "time": now}
+            return res
+    except Exception:
+        pass
+    # 离线兜底：按纬度估算气候温度与晴云状态，并短缓存 120s 避免重复超时
+    est_temp = round(29 - abs(lat) * 0.48)
+    est_cloud = 25 if abs(lat) < 35 else 42
+    wx_cn = "晴" if est_cloud < 30 else "多云"
+    obs_score, obs_grade = _compute_observing_grade(wx_cn, est_cloud, mp["illumination_pct"])
+    fb = {
+        "temp": est_temp,
+        "humidity": 58,
+        "weather": wx_cn,
+        "cloud_cover": est_cloud,
+        "wind_dir": "西北",
+        "wind_power": "3",
+        "observing_score": obs_score,
+        "observing_grade": obs_grade,
+        "_source": "demo",
+    }
+    _COUNTRY_WX_CACHE[key] = {"data": fb, "time": now - 480}
+    return fb
+
+def _get_satcat_country_map():
+    """读取 SATCAT 权威国别编目（内存 → 运行时 /tmp → 仓库只读基准，零阻塞且兼容 Vercel）"""
+    stats = _SATCAT_CACHE.get("data")
+    if not stats:
+        saved = _read_cache_json(SATCAT_STATS_FILE, SATCAT_STATS_BUNDLED)
+        if saved and saved.get("data"):
+            stats = saved["data"]
+            _SATCAT_CACHE["data"] = stats
+    if not stats:
+        return {}, 17493, "demo"
+    total_raw = str(stats.get("total", "17493")).replace(",", "")
+    try:
+        total_num = int(total_raw)
+    except Exception:
+        total_num = 17493
+    cmap = {}
+    rank = 0
+    for item in stats.get("countries", []):
+        code = (item.get("code") or "").upper()
+        if code in ("ORG", "OT", "EU"):
+            continue
+        rank += 1
+        cmap[code] = {
+            "count": int(item.get("count", 0)),
+            "rank": rank,
+            "name": item.get("name", code),
+        }
+    return cmap, total_num, stats.get("_source", "celestrak-satcat")
+
+@app.route('/api/space/launch-sites')
+def api_launch_sites():
+    sp = _load_space_profiles()
+    sites = sp.get("launch_sites", [])
+    return jsonify({
+        "count": len(sites),
+        "sites": sites,
+        "_source": "local",
+    })
+
+@app.route('/api/space/pass-predict')
+def api_pass_predict():
+    try:
+        lat = float(request.args.get("lat", MACAO_LAT))
+        lon = float(request.args.get("lon", MACAO_LON))
+    except ValueError:
+        return jsonify({"error": "Invalid lat/lon"}), 400
+    lat = max(-85.0, min(85.0, lat))
+    lon = ((lon + 180.0) % 360.0) - 180.0
+    name = (request.args.get("name") or "自定义观测点").strip()[:48]
+    target = (request.args.get("target") or "iss").strip().lower()
+    if target not in ("iss", "css"):
+        target = "iss"
+
+    if target == "css":
+        now_utc = datetime.now(timezone.utc)
+        mins = now_utc.hour * 60 + now_utc.minute + now_utc.second / 60.0 + 19.0
+        phase = (mins / 92.0) * 2.0 * math.pi
+        st_lat = round(41.5 * math.sin(phase), 4)
+        st_lon = round(((mins * 3.72) % 360.0) - 180.0, 4)
+        st_src = "local"
+        st_label = "中国空间站 · 天宫 (CSS)"
+    else:
+        st_lat, st_lon, st_src = _get_current_iss_coords()
+        st_label = "国际空间站 (ISS)"
+
+    cur_dist = haversine(st_lat, st_lon, lat, lon)
+    passes = _predict_passes_core(lat, lon, st_lat, st_lon, max_passes=5, target=target)
+    visible_count = sum(1 for p in passes if p.get("visible"))
+    return jsonify({
+        "target": target,
+        "target_name": st_label,
+        "observer": {"name": name, "lat": round(lat, 4), "lon": round(lon, 4)},
+        "iss_position": {"latitude": st_lat, "longitude": st_lon},
+        "current_distance_km": cur_dist,
+        "in_range": cur_dist < 1500.0,
+        "coverage_radius_km": 1500,
+        "visible_count": visible_count,
+        "passes": passes,
+        "_source": "local" if st_src != "live" else "live",
+    })
+
+@app.route('/api/space/country-profile')
+def api_country_profile():
+    code = (request.args.get("code") or "CN").strip().upper()[:4]
+    name_zh = (request.args.get("name") or "").strip()[:48]
+    try:
+        q_lat = float(request.args.get("lat")) if request.args.get("lat") is not None else None
+        q_lon = float(request.args.get("lon")) if request.args.get("lon") is not None else None
+    except ValueError:
+        q_lat, q_lon = None, None
+
+    sp = _load_space_profiles()
+    prof = sp.get("profiles", {}).get(code)
+    sites = [s for s in sp.get("launch_sites", []) if s.get("code") == code]
+    cmap, total_active, sat_src = _get_satcat_country_map()
+    sat_rec = cmap.get(code)
+    sat_count = sat_rec["count"] if sat_rec else 0
+    sat_rank = sat_rec["rank"] if sat_rec else None
+    share_pct = round((sat_count / total_active) * 100.0, 2) if total_active > 0 else 0.0
+
+    lat = prof["capital_lat"] if prof else (q_lat if q_lat is not None else 0.0)
+    lon = prof["capital_lon"] if prof else (q_lon if q_lon is not None else 0.0)
+    utc_offset = prof["utc_offset"] if prof else round(lon / 15.0)
+    now_utc = datetime.now(timezone.utc)
+    local_dt = now_utc + timedelta(hours=utc_offset)
+    sign = "+" if utc_offset >= 0 else ""
+    tz_label = f"UTC{sign}{utc_offset:g}"
+
+    iss_lat, iss_lon, _ = _get_current_iss_coords()
+    iss_dist = haversine(iss_lat, iss_lon, lat, lon)
+    wx = _fetch_point_weather(lat, lon)
+
+    if prof:
+        agency = prof["agency"]
+        capital = prof["capital"]
+        tier = prof["tier"]
+        dsn = prof["dsn_station"]
+        highlights = prof["highlights"]
+        has_detail = True
+    else:
+        agency = f"{name_zh or code} 国家空间与遥感协作节点"
+        capital = name_zh or code
+        tier = "区域遥感应用与国际空间合作" if sat_count > 0 else "地面观测与国际数据共享节点"
+        dsn = "接入国际通用地面测控与气象遥感网"
+        highlights = [
+            f"在轨编目卫星：{sat_count} 颗（来源 CelesTrak SATCAT）" if sat_count > 0 else "通过国际合作星座获取对地观测与通信服务",
+            "可一键设为 OrbitEye 虚拟观测站，计算专属 ISS 过境窗口与信号覆盖锥"
+        ]
+        has_detail = False
+
+    return jsonify({
+        "code": code,
+        "name": name_zh or (sat_rec["name"] if sat_rec else code),
+        "capital": capital,
+        "lat": round(lat, 4),
+        "lon": round(lon, 4),
+        "utc_offset": utc_offset,
+        "tz_label": tz_label,
+        "local_time": local_dt.strftime("%H:%M:%S"),
+        "local_date": local_dt.strftime("%Y-%m-%d"),
+        "agency": agency,
+        "tier": tier,
+        "dsn_station": dsn,
+        "highlights": highlights,
+        "has_detail": has_detail,
+        "satellites": {
+            "count": sat_count,
+            "rank": sat_rank,
+            "share_pct": share_pct,
+            "total_active": total_active,
+            "_source": sat_src,
+        },
+        "launch_sites": sites,
+        "weather": wx,
+        "iss_distance_km": iss_dist,
+        "_source": wx.get("_source", "local"),
+    })
+
+@app.route('/api/space/global-cities')
+def api_global_cities():
+    """全球 26 个重点城市坐标与快速气象/观星指数信标（即时响应、零阻塞）"""
+    CITIES = [
+        ("澳门", "CN", 22.1989, 113.5491, 31, "晴", 52),
+        ("北京", "CN", 39.9042, 116.4074, 24, "晴", 42),
+        ("上海", "CN", 31.2304, 121.4737, 26, "多云", 55),
+        ("拉萨", "CN", 29.6500, 91.1000, 18, "晴", 22),
+        ("乌鲁木齐", "CN", 43.8256, 87.6168, 22, "晴", 38),
+        ("东京", "JP", 35.6762, 139.6503, 23, "多云", 36),
+        ("首尔", "KR", 37.5665, 126.9780, 22, "多云", 48),
+        ("新加坡", "SG", 1.3521, 103.8198, 30, "阵雨", 40),
+        ("迪拜", "AE", 25.2048, 55.2708, 34, "晴", 62),
+        ("新德里", "IN", 28.6139, 77.2090, 32, "晴", 110),
+        ("伦敦", "GB", 51.5074, -0.1278, 17, "多云", 30),
+        ("巴黎", "FR", 48.8566, 2.3522, 19, "多云", 34),
+        ("柏林", "DE", 52.5200, 13.4050, 18, "晴", 28),
+        ("莫斯科", "RU", 55.7558, 37.6173, 15, "晴", 26),
+        ("纽约", "US", 40.7128, -74.0060, 21, "晴", 38),
+        ("洛杉矶", "US", 34.0522, -118.2437, 24, "晴", 44),
+        ("多伦多", "CA", 43.6532, -79.3832, 19, "多云", 32),
+        ("圣保罗", "BR", -23.5505, -46.6333, 22, "多云", 50),
+        ("悉尼", "AU", -33.8688, 151.2093, 20, "晴", 25),
+        ("开普敦", "ZA", -33.9249, 18.4241, 18, "晴", 24),
+    ]
+    mp = moon_phase()
+    now_utc = datetime.now(timezone.utc)
+    out = []
+    for name, code, lat, lon, temp, wx, aqi in CITIES:
+        # 结合太阳地方时判断是否处于夜间观星窗口
+        solar_hr = (now_utc.hour + now_utc.minute / 60.0 + lon / 15.0) % 24.0
+        is_night = solar_hr < 6.0 or solar_hr >= 18.5
+        score, grade = _compute_observing_grade(wx, None, mp["illumination_pct"])
+        if not is_night:
+            score = max(18, score - 18)
+        out.append({
+            "city": name,
+            "code": code,
+            "lat": lat,
+            "lon": lon,
+            "temp": temp,
+            "weather": wx,
+            "aqi": aqi,
+            "is_night": is_night,
+            "observing_score": score,
+            "observing_grade": grade,
+        })
+    return jsonify({
+        "count": len(out),
+        "cities": out,
+        "moon_illumination": mp["illumination_pct"],
+        "_source": "local",
+    })
+
+# ═══════════════════════════════════════════════════
 #  启动
 # ═══════════════════════════════════════════════════
 if __name__ == "__main__":
     print(f"""
 +==========================================================+
-|  轨道之眼 OrbitEye  v1.0                                  |
+|  轨道之眼 OrbitEye  v1.1                                  |
 |                                                          |
 |  Server:  http://127.0.0.1:{PORT}                              |
 |  NASA Key: {"CONFIGURED" if NASA_KEY!="DEMO_KEY" else "DEMO_KEY (limit/throttle — offline fallback)"} |
 |                                                          |
-|  Pages: [1] 遥测仪表盘  [2] 太阳系手势控制                |
+|  Pages: [1] 遥测仪表盘  [2] 太阳系  [3] 全球轨道态势      |
 +==========================================================+
     """)
     app.run(host="0.0.0.0", port=PORT, debug=False, use_reloader=False)

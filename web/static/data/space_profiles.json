@@ -1,0 +1,661 @@
+{
+  "version": 1,
+  "profiles": {
+    "CN": {
+      "agency": "国家航天局 (CNSA) · 中国载人航天工程办公室 (CMSA)",
+      "capital": "北京",
+      "capital_lat": 39.9042,
+      "capital_lon": 116.4074,
+      "weather_city": "北京",
+      "utc_offset": 8,
+      "tier": "独立载人航天 · 空间站与深空探测",
+      "dsn_station": "喀什 · 佳木斯 · 阿根廷内乌肯深空站",
+      "highlights": [
+        "天宫空间站（CSS）常态化在轨驻留与科学实验",
+        "北斗三号全球卫星导航系统与高分对地观测网",
+        "嫦娥探月工程（月背采样返回）与天问行星探测"
+      ]
+    },
+    "US": {
+      "agency": "美国国家航空航天局 (NASA) · 商业航天集群",
+      "capital": "华盛顿",
+      "capital_lat": 38.9072,
+      "capital_lon": -77.0369,
+      "weather_city": "纽约",
+      "utc_offset": -5,
+      "tier": "全谱系载人 · 商业高频发射与深空网络",
+      "dsn_station": "加州戈德斯通深空通信综合体 (DSN)",
+      "highlights": [
+        "SpaceX 猎鹰可回收火箭与星链低轨巨型星座",
+        "阿耳忒弥斯重返月球计划与韦布空间望远镜",
+        "GPS 全球定位系统与旅行者号深空探测器"
+      ]
+    },
+    "RU": {
+      "agency": "俄罗斯国家航天集团 (Roscosmos)",
+      "capital": "莫斯科",
+      "capital_lat": 55.7558,
+      "capital_lon": 37.6173,
+      "weather_city": "莫斯科",
+      "utc_offset": 3,
+      "tier": "独立载人航天 · 重型运载火箭传统强国",
+      "dsn_station": "熊湖 · 乌苏里斯克深空测控站",
+      "highlights": [
+        "联盟号（Soyuz）载人飞船与进步号货运飞船",
+        "国际空间站核心舱段运营与安加拉新一代火箭",
+        "GLONASS 格洛纳斯全球卫星导航系统"
+      ]
+    },
+    "GB": {
+      "agency": "英国航天局 (UKSA)",
+      "capital": "伦敦",
+      "capital_lat": 51.5074,
+      "capital_lon": -0.1278,
+      "weather_city": "伦敦",
+      "utc_offset": 0,
+      "tier": "低轨通信星座与小卫星制造中心",
+      "dsn_station": "贡希利卫星地球站 (Goonhilly)",
+      "highlights": [
+        "OneWeb 低轨宽带卫星星座核心运营国",
+        "萨里卫星技术公司（SSTL）微小卫星产业链",
+        "萨克萨沃德垂直发射航天港建设"
+      ]
+    },
+    "FR": {
+      "agency": "法国国家太空研究中心 (CNES) · ESA 核心国",
+      "capital": "巴黎",
+      "capital_lat": 48.8566,
+      "capital_lon": 2.3522,
+      "weather_city": "巴黎",
+      "utc_offset": 1,
+      "tier": "欧洲重型运载与赤道发射枢纽",
+      "dsn_station": "图卢兹航天控制中心 · 库鲁测控站",
+      "highlights": [
+        "阿丽亚娜 6 号（Ariane 6）欧洲主力运载火箭",
+        "法属圭亚那库鲁赤道航天发射中心运营",
+        "SPOT / 昴宿星高分辨率光学遥感卫星系列"
+      ]
+    },
+    "DE": {
+      "agency": "德国航空航天中心 (DLR)",
+      "capital": "柏林",
+      "capital_lat": 52.52,
+      "capital_lon": 13.405,
+      "weather_city": "柏林",
+      "utc_offset": 1,
+      "tier": "深空测控 · 雷达遥感与轨道器制造",
+      "dsn_station": "达姆施塔特 ESOC 欧洲空间操作中心",
+      "highlights": [
+        "TerraSAR-X / TanDEM-X 高精度合成孔径雷达卫星",
+        "欧空局 ESOC 任务控制枢纽与哥伦布实验舱主控",
+        "空间机器人与光学星间激光通信技术"
+      ]
+    },
+    "JP": {
+      "agency": "日本宇宙航空研究开发机构 (JAXA)",
+      "capital": "东京",
+      "capital_lat": 35.6762,
+      "capital_lon": 139.6503,
+      "weather_city": "东京",
+      "utc_offset": 9,
+      "tier": "自主运载 · 小行星采样与深空探测",
+      "dsn_station": "臼田 / 美笹深空测控中心",
+      "highlights": [
+        "H3 新一代主力运载火箭与希望号（Kibo）实验舱",
+        "隼鸟二号小行星采样返回与 SLIM 月球精准着陆",
+        "准天顶卫星系统（QZSS）区域导航增强"
+      ]
+    },
+    "IN": {
+      "agency": "印度空间研究组织 (ISRO)",
+      "capital": "新德里",
+      "capital_lat": 28.6139,
+      "capital_lon": 77.209,
+      "weather_city": "新德里",
+      "utc_offset": 5.5,
+      "tier": "高性价比自主发射与月球/太阳探测",
+      "dsn_station": "班加罗尔印度深空网络 (IDSN)",
+      "highlights": [
+        "月船三号月球南极软着陆与太阳探测器 Aditya-L1",
+        "PSLV / LVM3 运载火箭商业一箭多星发射",
+        "加甘扬（Gaganyaan）自主载人航天计划"
+      ]
+    },
+    "KR": {
+      "agency": "韩国宇宙航空厅 (KASA)",
+      "capital": "首尔",
+      "capital_lat": 37.5665,
+      "capital_lon": 126.978,
+      "weather_city": "首尔",
+      "utc_offset": 9,
+      "tier": "自主中型运载火箭与月球轨道探测",
+      "dsn_station": "骊州深空测控天线站",
+      "highlights": [
+        "世界号（Nuri / KSLV-II）自主液体运载火箭入轨",
+        "赏月船（Danuri）月球轨道科学探测器",
+        "阿里郎（KOMPSAT）多谱段遥感卫星星座"
+      ]
+    },
+    "IT": {
+      "agency": "意大利航天局 (ASI)",
+      "capital": "罗马",
+      "capital_lat": 41.9028,
+      "capital_lon": 12.4964,
+      "weather_city": null,
+      "utc_offset": 1,
+      "tier": "国际空间站舱段制造与织女星火箭主力",
+      "dsn_station": "撒丁岛深空射电与测控站",
+      "highlights": [
+        "承建国际空间站超 40% 加压居住与节点舱段",
+        "Vega-C 欧洲小型运载火箭核心研制国",
+        "COSMO-SkyMed X 波段雷达对地观测星座"
+      ]
+    },
+    "ES": {
+      "agency": "西班牙航天局 (AEE)",
+      "capital": "马德里",
+      "capital_lat": 40.4168,
+      "capital_lon": -3.7038,
+      "weather_city": null,
+      "utc_offset": 1,
+      "tier": "全球深空通信枢纽与小卫星平台",
+      "dsn_station": "马德里深空通信综合体 (MDSCC) · 塞夫雷罗斯站",
+      "highlights": [
+        "NASA 深空网与 ESA 欧洲深空网双核心地面站节点",
+        "PAZ 雷达卫星与 Miura 商业亚轨道/微小型火箭",
+        "欧洲伽利略导航与深空测控关键基础设施"
+      ]
+    },
+    "CA": {
+      "agency": "加拿大航天局 (CSA)",
+      "capital": "渥太华",
+      "capital_lat": 45.4215,
+      "capital_lon": -75.6972,
+      "weather_city": "多伦多",
+      "utc_offset": -5,
+      "tier": "空间机械臂与雷达遥感先驱",
+      "dsn_station": "圣于贝尔航天控制中心",
+      "highlights": [
+        "加拿大臂（Canadarm2）及月球门户 Canadarm3 机械臂",
+        "RADARSAT 合成孔径雷达星座（极地与海洋监测）",
+        "参与阿耳忒弥斯二号绕月载人任务"
+      ]
+    },
+    "AU": {
+      "agency": "澳大利亚航天局 (ASA)",
+      "capital": "堪培拉",
+      "capital_lat": -35.2809,
+      "capital_lon": 149.13,
+      "weather_city": "悉尼",
+      "utc_offset": 10,
+      "tier": "南半球深空测控与商业发射新兴节点",
+      "dsn_station": "堪培拉深空通信综合体 (CDSCC) · 新诺舍站",
+      "highlights": [
+        "南半球最重要的 NASA/ESA 深空通信测控中枢",
+        "北领地阿纳姆航天中心与博恩轨道发射场",
+        "月球探测车（Roo-ver）与海洋遥感应用"
+      ]
+    },
+    "BR": {
+      "agency": "巴西航天局 (AEB)",
+      "capital": "巴西利亚",
+      "capital_lat": -15.7939,
+      "capital_lon": -47.8828,
+      "weather_city": "圣保罗",
+      "utc_offset": -3,
+      "tier": "低纬度赤道发射与中巴资源卫星合作",
+      "dsn_station": "阿尔坎塔拉测控站",
+      "highlights": [
+        "中巴地球资源卫星（CBERS）长期联合观测计划",
+        "阿尔坎塔拉赤道低纬度发射中心（近 2°S）",
+        "亚马孙雨林遥感监测卫星（Amazonia-1）"
+      ]
+    },
+    "AR": {
+      "agency": "阿根廷国家航天活动委员会 (CONAE)",
+      "capital": "布宜诺斯艾利斯",
+      "capital_lat": -34.6037,
+      "capital_lon": -58.3816,
+      "weather_city": null,
+      "utc_offset": -3,
+      "tier": "L波段雷达卫星与南半球深空测控",
+      "dsn_station": "马拉圭 ESA 站 · 内乌肯深空站",
+      "highlights": [
+        "SAOCOM L 波段合成孔径雷达地球观测星座",
+        "Satellogic 商业微纳高光谱对地成像卫星",
+        "南美核心深空测控接收站群"
+      ]
+    },
+    "TR": {
+      "agency": "土耳其航天局 (TUA)",
+      "capital": "安卡拉",
+      "capital_lat": 39.9334,
+      "capital_lon": 32.8597,
+      "weather_city": null,
+      "utc_offset": 3,
+      "tier": "自主通信/遥感卫星研制国",
+      "dsn_station": "安卡拉地面测控中心",
+      "highlights": [
+        "Türksat 6A 首颗本土研制地球同步通信卫星",
+        "IMECE 亚米级高分辨率光学观测卫星",
+        "月球硬着陆/轨道器国家太空计划"
+      ]
+    },
+    "AE": {
+      "agency": "阿联酋航天局 (UAESA) · MBRSC",
+      "capital": "阿布扎比",
+      "capital_lat": 24.4539,
+      "capital_lon": 54.3773,
+      "weather_city": "迪拜",
+      "utc_offset": 4,
+      "tier": "中东深空探测与航天合作领跑者",
+      "dsn_station": "迪拜穆罕默德·本·拉希德航天中心",
+      "highlights": [
+        "希望号（Hope）阿拉伯世界首个火星轨道探测器",
+        "拉希德月球车与小行星带探索任务（EMA）",
+        "宇航员长期驻留国际空间站任务"
+      ]
+    },
+    "IL": {
+      "agency": "以色列航天局 (ISA)",
+      "capital": "耶路撒冷",
+      "capital_lat": 31.7683,
+      "capital_lon": 35.2137,
+      "weather_city": null,
+      "utc_offset": 2,
+      "tier": "自主逆行轨道发射与轻量化光学卫星",
+      "dsn_station": "帕尔马希姆测控中心",
+      "highlights": [
+        "沙维特（Shavit）运载火箭自主向西逆行入轨",
+        "地平线（Ofeq）高分辨率轻量化侦察与遥感卫星",
+        "创世纪号（Beresheet）商业月球着陆项目"
+      ]
+    },
+    "NO": {
+      "agency": "挪威航天局 (NOSA)",
+      "capital": "奥斯陆",
+      "capital_lat": 59.9139,
+      "capital_lon": 10.7522,
+      "weather_city": null,
+      "utc_offset": 1,
+      "tier": "全球极地卫星地面测控与高纬发射核心",
+      "dsn_station": "斯瓦尔巴极地卫星站 (SvalSat)",
+      "highlights": [
+        "斯瓦尔巴极地测控站覆盖几乎所有太阳同步轨道卫星",
+        "安岛航天港（Andøya）欧洲大陆高纬轨道发射场",
+        "北极海域船舶 AIS 卫星监测系统"
+      ]
+    },
+    "FI": {
+      "agency": "芬兰太空委员会 · ICEYE 商业集群",
+      "capital": "赫尔辛基",
+      "capital_lat": 60.1699,
+      "capital_lon": 24.9384,
+      "weather_city": null,
+      "utc_offset": 2,
+      "tier": "商业小型雷达卫星（SAR）创新先锋",
+      "dsn_station": "索丹屈莱极地卫星数据中心",
+      "highlights": [
+        "ICEYE 全球领先的微型合成孔径雷达全天候成像星座",
+        "北极高纬度极光与电离层空间天气观测台",
+        "微纳卫星推进与姿态控制系统"
+      ]
+    },
+    "GR": {
+      "agency": "希腊航天中心 (HSC)",
+      "capital": "雅典",
+      "capital_lat": 37.9838,
+      "capital_lon": 23.7275,
+      "weather_city": null,
+      "utc_offset": 2,
+      "tier": "地中海卫星通信与光通信节点",
+      "dsn_station": "赫尔莫斯天文台激光通信站",
+      "highlights": [
+        "Hellas Sat 地球同步通信卫星运营",
+        "参与 ESA 光通信与量子加密卫星网络地面节点",
+        "东地中海对地观测与灾害应急遥感"
+      ]
+    },
+    "KZ": {
+      "agency": "哈萨克斯坦国家航天局 (KazCosmos)",
+      "capital": "阿斯塔纳",
+      "capital_lat": 51.1694,
+      "capital_lon": 71.4491,
+      "weather_city": null,
+      "utc_offset": 5,
+      "tier": "人类航天发祥地与载人发射门户",
+      "dsn_station": "阿斯塔纳航天测控与装配中心",
+      "highlights": [
+        "境内拥有世界首座航天发射场——拜科努尔发射场",
+        "KazSat 通信卫星与 KazEOSat 遥感卫星体系",
+        "载人飞船着陆回收主着陆区"
+      ]
+    },
+    "MX": {
+      "agency": "墨西哥航天局 (AEM)",
+      "capital": "墨西哥城",
+      "capital_lat": 19.4326,
+      "capital_lon": -99.1332,
+      "weather_city": null,
+      "utc_offset": -6,
+      "tier": "区域卫星通信与微纳月球机器人",
+      "dsn_station": "图兰辛戈卫星地面站",
+      "highlights": [
+        "Mexsat 国家卫星通信系统与拉美空间合作",
+        "Colmena 月球微型自主机器人集群实验",
+        "高校立方星（CubeSat）对地监测项目"
+      ]
+    },
+    "UA": {
+      "agency": "乌克兰国家航天局 (SSAU)",
+      "capital": "基辅",
+      "capital_lat": 50.4501,
+      "capital_lon": 30.5234,
+      "weather_city": null,
+      "utc_offset": 2,
+      "tier": "液体火箭发动机与运载箭体传统制造基地",
+      "dsn_station": "杜纳耶夫齐地面测控中心",
+      "highlights": [
+        "南方设计局（Yuzhnoye）火箭箭体与推进技术遗产",
+        "Sich 系列地球遥感观测卫星",
+        "为多款国际运载火箭提供第一级结构或上面级发动机"
+      ]
+    },
+    "NZ": {
+      "agency": "新西兰航天局 (NZSA)",
+      "capital": "惠灵顿",
+      "capital_lat": -41.2865,
+      "capital_lon": 174.7762,
+      "weather_city": null,
+      "utc_offset": 12,
+      "tier": "南半球高频商业小型火箭发射基地",
+      "dsn_station": "玛希亚半岛测控中心",
+      "highlights": [
+        "Rocket Lab 电子号（Electron）高频商业小卫星发射",
+        "玛希亚发射场拥有极佳极轨与太阳同步轨道倾角窗口",
+        "MethaneSAT 全球温室气体监测任务运营中心"
+      ]
+    },
+    "SE": {
+      "agency": "瑞典国家航天局 (SNSA)",
+      "capital": "斯德哥尔摩",
+      "capital_lat": 59.3293,
+      "capital_lon": 18.0686,
+      "weather_city": null,
+      "utc_offset": 1,
+      "tier": "北极探空发射与全球商业测控网",
+      "dsn_station": "基律纳 Esrange 航天中心",
+      "highlights": [
+        "Esrange 北极圈发射场升级支持欧洲轨道级发射",
+        "瑞典空间公司（SSC）运营覆盖全球的商业卫星测控网",
+        "MATS 大气与中间层光学探测小卫星"
+      ]
+    },
+    "ZA": {
+      "agency": "南非国家航天局 (SANSA)",
+      "capital": "比勒陀利亚",
+      "capital_lat": -25.7479,
+      "capital_lon": 28.2293,
+      "weather_city": "开普敦",
+      "utc_offset": 2,
+      "tier": "非洲空间天气预警与深空测控中心",
+      "dsn_station": "哈特比斯特胡克 · 马杰斯方丹深空站",
+      "highlights": [
+        "非洲区域空间天气预报中心（赫尔马努斯）",
+        "哈特比斯特胡克测控站支持多国探月与发射追踪",
+        "SKA 平方公里阵列射电望远镜南非核心区"
+      ]
+    },
+    "SG": {
+      "agency": "新加坡太空技术与工业办公室 (OSTIn)",
+      "capital": "新加坡",
+      "capital_lat": 1.3521,
+      "capital_lon": 103.8198,
+      "weather_city": "新加坡",
+      "utc_offset": 8,
+      "tier": "赤道雷达遥感与东南亚航天枢纽",
+      "dsn_station": "新加坡卫星测控与遥感接收中心",
+      "highlights": [
+        "TeLEOS-2 赤道低倾角高重访率 SAR 合成孔径雷达卫星",
+        "NeuSAR 与高校微小卫星集群研发",
+        "亚太商业航天金融与卫星数据服务中心"
+      ]
+    }
+  },
+  "launch_sites": [
+    {
+      "id": "wenchang",
+      "name": "文昌航天发射场",
+      "en": "Wenchang Space Launch Site",
+      "country": "中国",
+      "code": "CN",
+      "lat": 19.6145,
+      "lon": 110.951,
+      "operator": "CMSA / CNSA",
+      "rockets": "长征五号 · 长征七号 · 长征八号",
+      "orbit_types": "空间站舱段 / 地球同步 / 月球与深空",
+      "summary": "中国唯一低纬度滨海发射场，承担天宫空间站核心舱、嫦娥探月与天问深空探测重型发射任务。"
+    },
+    {
+      "id": "jiuquan",
+      "name": "酒泉卫星发射中心",
+      "en": "Jiuquan Satellite Launch Center",
+      "country": "中国",
+      "code": "CN",
+      "lat": 40.9606,
+      "lon": 100.2983,
+      "operator": "CNSA / CMSA",
+      "rockets": "长征二号F · 商业火箭群",
+      "orbit_types": "载人低轨 / 太阳同步轨道",
+      "summary": "中国载人航天主发射场（神舟飞船）与历史最悠久的综合航天发射基地。"
+    },
+    {
+      "id": "xichang",
+      "name": "西昌卫星发射中心",
+      "en": "Xichang Satellite Launch Center",
+      "country": "中国",
+      "code": "CN",
+      "lat": 28.246,
+      "lon": 102.0266,
+      "operator": "CNSA",
+      "rockets": "长征三号乙 · 长征二号丙",
+      "orbit_types": "地球同步转移轨道 / 北斗组网",
+      "summary": "中国高轨道发射主力基地，承担绝大多数北斗导航与地球同步通信卫星发射。"
+    },
+    {
+      "id": "taiyuan",
+      "name": "太原卫星发射中心",
+      "en": "Taiyuan Satellite Launch Center",
+      "country": "中国",
+      "code": "CN",
+      "lat": 38.8491,
+      "lon": 111.608,
+      "operator": "CNSA",
+      "rockets": "长征四号 · 长征六号",
+      "orbit_types": "太阳同步极地轨道",
+      "summary": "主打气象、海洋与对地遥感卫星的极轨与太阳同步轨道发射中心。"
+    },
+    {
+      "id": "ksc",
+      "name": "肯尼迪航天中心",
+      "en": "Kennedy Space Center (LC-39A)",
+      "country": "美国",
+      "code": "US",
+      "lat": 28.6084,
+      "lon": -80.6043,
+      "operator": "NASA / SpaceX",
+      "rockets": "Falcon 9 · Falcon Heavy · SLS",
+      "orbit_types": "载人龙飞船 / 阿耳忒弥斯探月 / 深空",
+      "summary": "阿波罗登月、航天飞机与现代载人龙飞船及 SLS 登月火箭的传奇起飞点。"
+    },
+    {
+      "id": "vandenberg",
+      "name": "范登堡太空军基地",
+      "en": "Vandenberg Space Force Base",
+      "country": "美国",
+      "code": "US",
+      "lat": 34.742,
+      "lon": -120.5724,
+      "operator": "USSF / SpaceX",
+      "rockets": "Falcon 9 · Firefly Alpha",
+      "orbit_types": "极轨 / 太阳同步轨道",
+      "summary": "美国西海岸高频发射基地，向南越过太平洋直入极地轨道与星链高倾角壳层。"
+    },
+    {
+      "id": "starbase",
+      "name": "星舰基地 Starbase",
+      "en": "SpaceX Starbase (Boca Chica)",
+      "country": "美国",
+      "code": "US",
+      "lat": 25.9972,
+      "lon": -97.1561,
+      "operator": "SpaceX",
+      "rockets": "Starship / Super Heavy",
+      "orbit_types": "超重型完全可复用轨道测试",
+      "summary": "得州南端超重型星舰制造与发射一体基地，开展完全可回收重型运载与筷子回收试验。"
+    },
+    {
+      "id": "baikonur",
+      "name": "拜科努尔航天发射场",
+      "en": "Baikonur Cosmodrome",
+      "country": "哈萨克斯坦 / 俄租用",
+      "code": "KZ",
+      "lat": 45.965,
+      "lon": 63.305,
+      "operator": "Roscosmos",
+      "rockets": "Soyuz-2 · Proton-M",
+      "orbit_types": "国际空间站载人货运 / 同步轨道",
+      "summary": "人类第一颗人造卫星与加加林首次载人飞行的起飞地，至今仍是联盟号载人主发场。"
+    },
+    {
+      "id": "vostochny",
+      "name": "东方航天发射场",
+      "en": "Vostochny Cosmodrome",
+      "country": "俄罗斯",
+      "code": "RU",
+      "lat": 51.8844,
+      "lon": 128.334,
+      "operator": "Roscosmos",
+      "rockets": "Soyuz-2 · Angara A5",
+      "orbit_types": "近地 / 极轨 / 同步轨道",
+      "summary": "俄罗斯远东新建现代化航天港，支持安加拉重型火箭与独立深空任务。"
+    },
+    {
+      "id": "kourou",
+      "name": "圭亚那航天中心",
+      "en": "Guiana Space Centre (Kourou)",
+      "country": "法国 / ESA",
+      "code": "FR",
+      "lat": 5.236,
+      "lon": -52.7686,
+      "operator": "CNES / ESA / Arianespace",
+      "rockets": "Ariane 6 · Vega-C",
+      "orbit_types": "赤道地球同步 / 深空（韦布望远镜）",
+      "summary": "北纬 5° 黄金赤道发射港，充分利用地球自转线速度，欧洲深空与同步轨道主枢纽。"
+    },
+    {
+      "id": "tanegashima",
+      "name": "种子岛宇宙中心",
+      "en": "Tanegashima Space Center",
+      "country": "日本",
+      "code": "JP",
+      "lat": 30.4009,
+      "lon": 130.9776,
+      "operator": "JAXA",
+      "rockets": "H-IIA · H3",
+      "orbit_types": "同步轨道 / 空间站补给 / 深空",
+      "summary": "日本最大航天发射场，承担 H3 新一代火箭、隼鸟深空探测器与月球任务发射。"
+    },
+    {
+      "id": "sriharikota",
+      "name": "萨迪什·达万航天中心",
+      "en": "Satish Dhawan Space Centre",
+      "country": "印度",
+      "code": "IN",
+      "lat": 13.7199,
+      "lon": 80.2304,
+      "operator": "ISRO",
+      "rockets": "PSLV · GSLV · LVM3",
+      "orbit_types": "探月 / 太阳探测 / 商业多星",
+      "summary": "位于孟加拉湾沿岸，月船三号月球南极着陆器与太阳探测器由此升空。"
+    },
+    {
+      "id": "naro",
+      "name": "罗老宇航中心",
+      "en": "Naro Space Center",
+      "country": "韩国",
+      "code": "KR",
+      "lat": 34.4319,
+      "lon": 127.5351,
+      "operator": "KASA / KARI",
+      "rockets": "Nuri (KSLV-II)",
+      "orbit_types": "太阳同步与低轨卫星",
+      "summary": "韩国南部沿海航天港，自主研制的世界号（Nuri）运载火箭在此完成轨道发射。"
+    },
+    {
+      "id": "mahia",
+      "name": "玛希亚半岛发射场",
+      "en": "Rocket Lab Launch Complex 1",
+      "country": "新西兰",
+      "code": "NZ",
+      "lat": -39.2615,
+      "lon": 177.8649,
+      "operator": "Rocket Lab",
+      "rockets": "Electron",
+      "orbit_types": "极轨 / 太阳同步 / 商业微星",
+      "summary": "南半球最活跃的商业轨道发射港，开阔南太平洋航路提供宽广发射方位角。"
+    },
+    {
+      "id": "alcantara",
+      "name": "阿尔坎塔拉发射中心",
+      "en": "Alcantara Launch Center",
+      "country": "巴西",
+      "code": "BR",
+      "lat": -2.373,
+      "lon": -44.3964,
+      "operator": "AEB",
+      "rockets": "商业小型运载火箭",
+      "orbit_types": "赤道轨道 / 低倾角轨道",
+      "summary": "距离赤道仅 2.3°，全球纬度最低的航天发射中心之一，节省燃料优势显著。"
+    },
+    {
+      "id": "andoya",
+      "name": "安岛航天港",
+      "en": "Andøya Spaceport",
+      "country": "挪威",
+      "code": "NO",
+      "lat": 69.1036,
+      "lon": 15.6114,
+      "operator": "Andøya Space",
+      "rockets": "Spectrum (Isar Aerospace)",
+      "orbit_types": "高纬极轨 / 太阳同步轨道",
+      "summary": "位于北极圈内的欧洲首个大陆轨道级航天港，毗邻斯瓦尔巴极地测控站。"
+    },
+    {
+      "id": "saxavord",
+      "name": "萨克萨沃德航天港",
+      "en": "SaxaVord Spaceport",
+      "country": "英国",
+      "code": "GB",
+      "lat": 60.8185,
+      "lon": -0.7735,
+      "operator": "SaxaVord",
+      "rockets": "RFA One · Skyrora XL",
+      "orbit_types": "极地与太阳同步轨道",
+      "summary": "位于苏格兰设得兰群岛最北端，英国首个获批的垂直轨道发射航天港。"
+    },
+    {
+      "id": "palmachim",
+      "name": "帕尔马希姆发射基地",
+      "en": "Palmachim Airbase",
+      "country": "以色列",
+      "code": "IL",
+      "lat": 31.8978,
+      "lon": 34.6906,
+      "operator": "ISA",
+      "rockets": "Shavit-2",
+      "orbit_types": "逆行近地轨道",
+      "summary": "地中海沿岸发射场，为避开东侧陆地采用罕见的向西逆行轨道发射。"
+    }
+  ]
+}

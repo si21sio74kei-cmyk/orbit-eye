@@ -146,12 +146,14 @@ void main(){
   float trans = 1.0;
   bool captured = false;
 
-  for (int i = 0; i < 128; i++){
+  for (int i = 0; i < 148; i++){
     float r = length(p);
     if (r < 0.94 * R_HOR){ captured = true; break; }
     if (r > 26.0 && dot(p, v) > 0.0) break;
 
-    float dt = clamp(0.020 * r * r, 0.004, 0.40);
+    // 近视界与光子球（r < 2.6）加密测地线步长，让高阶引力透镜弯曲与天然光子环更锐利
+    float nearRefine = mix(0.72, 1.0, smoothstep(1.25, 2.80, r));
+    float dt = clamp(0.0175 * r * r * nearRefine, 0.0030, 0.36);
     // 半隐式欧拉（同 Gemini）：先更新速度再走一步。贴近视界时显式欧拉
     // 容易"越步飞出去"，半隐式把这一步压回来，边界处的盘面穿越也更准。
     vec3 acc = -1.5 * h2 * p / pow(r, 5.0);
@@ -243,12 +245,14 @@ void main(){
         // 引力红移：光子要爬出深井，越靠内缘损失的能量越多 → 压暗
         float grav = sqrt(max(0.0, 1.0 - 0.42 / max(rr, 0.9)));
 
-        float T = pow(R_IN / rr, 0.85) + isoRim * 0.35;   // 内热外冷，内缘再抬一档
+        float T = pow(R_IN / rr, 0.85) + isoRim * 0.38;   // 内热外冷，内缘再抬一档
         vec3 c = blackbody(T);
-        c = mix(c, vec3(1.00, 0.99, 0.96), smoothstep(-0.25, 0.75, app) * 0.55);  // 迎向侧推白
+        // 相对论多普勒色移：极高速迎向侧带极克制的白热微冷偏移，背向侧更深炽红
+        c = mix(c, vec3(0.98, 0.99, 1.00), smoothstep(-0.20, 0.78, app) * 0.58);
+        c = mix(c, vec3(0.68, 0.12, 0.02), smoothstep(-0.12, -0.65, app) * 0.28);
 
-        float em = dens * (0.26 + 1.60 * T) * dop * grav;
-        col += trans * c * em * 1.02;
+        float em = dens * (0.28 + 1.66 * T) * dop * grav;
+        col += trans * c * em * 1.04;
 
         trans *= (1.0 - clamp(dens * 0.50, 0.0, 0.66));
         if (trans < 0.015) break;
@@ -388,10 +392,9 @@ void main(){
       frame(sceneCam, renderer, nowSec, dt) {
         if (opacity <= 0.004) return;
         elapsed += dt;
-        // 离屏分辨率跟屏幕比例走。0.70 是权衡后的上限：低于 0.6 时盘面细纹会被
-        // 拉成摩尔纹（RT 每像素一个格），高于 0.8 在这个 128 步积分下开始掉帧。
-        const w = Math.max(560, Math.round(innerWidth * 0.70));
-        const h = Math.max(340, Math.round(innerHeight * 0.70));
+        // 离屏分辨率跟屏幕比例走：提升到 0.76× 并设合理上限，保证丝缕与光子环锐利且不拖帧
+        const w = Math.min(1280, Math.max(600, Math.round(innerWidth * 0.76)));
+        const h = Math.min(800, Math.max(360, Math.round(innerHeight * 0.76)));
         if (rt.width !== w || rt.height !== h) {
           rt.setSize(w, h);
           mat.uniforms.uRes.value.set(w, h);
@@ -1243,9 +1246,10 @@ void main() {
     if (tBox.x < tBox.y && tBox.y > 0.0) {
         float t = tBox.x;
         float tEnd = tBox.y;
-        float jitter = h21(uv * 173.3 + fract(uTime)) * 0.85;
-        float baseDt = max((tEnd - t) / 92.0, 0.11);
-        t += baseDt * jitter;
+        // Interleaved Gradient Noise (IGN) 替代高频白噪声：大幅消除旋转时的颗粒噪点
+        float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy + fract(uTime * 0.25) * 17.0, vec2(0.06711056, 0.00583715))));
+        float baseDt = max((tEnd - t) / 96.0, 0.105);
+        t += baseDt * ign * 0.82;
 
         float cosTheta = dot(rd, LIGHT_DIR);
         float phaseRim = 0.65 + 0.55 * pow(clamp(1.0 + cosTheta, 0.0, 1.0), 2.0);
@@ -1299,13 +1303,20 @@ void main() {
                 rimGold = mix(rimGold, vec3(0.82, 0.96, 0.66), topIonMask * 0.55);
                 vec3 rimLight = rimGold * rimFactor * 1.05;
 
-                float outerShell = exp(-dens * 0.75) * fres * ndl;
-                vec3 topCyanGlow = vec3(0.62, 0.88, 0.74) * topIonMask * outerShell * (0.95 + 0.25 * uPush);
+                // 柱顶受侵蚀指尖内部嵌埋的原恒星暖红外微光（参考 JWST 鹰状星云观测，克制点缀不破坏暗剪影）
+                float ps1 = exp(-dot(p - vec3(-4.22, 2.38, 0.22), p - vec3(-4.22, 2.38, 0.22)) * 9.5);
+                float ps2 = exp(-dot(p - vec3(-3.36, 2.25, 0.32), p - vec3(-3.36, 2.25, 0.32)) * 12.0);
+                float ps3 = exp(-dot(p - vec3( 1.62, 1.56, 1.12), p - vec3( 1.62, 1.56, 1.12)) * 11.0);
+                float ps4 = exp(-dot(p - vec3( 5.56, 0.35,-0.64), p - vec3( 5.56, 0.35,-0.64)) * 13.0);
+                vec3 protoGlow = vec3(0.95, 0.34, 0.10) * (ps1 + ps2 + ps3 + ps4) * (0.32 + 0.38 * uPush) * (0.45 + 0.55 * fres);
+
+                float outerShell = exp(-dens * 0.72) * fres * ndl;
+                vec3 topCyanGlow = vec3(0.60, 0.88, 0.76) * topIonMask * outerShell * (1.02 + 0.28 * uPush);
 
                 // 推近时的暗红裂隙只能是一点点：pow(ridgeDetail, 2.2) 会把
                 // quintic 噪声雕成规则方格（推近截图里的「华夫饼」就是它）。
                 float internalScatter = uPush * exp(-tauShadow * 1.45) * pow(ridgeDetail, 1.3) * 0.025;
-                vec3 subSurface = vec3(0.72, 0.22, 0.04) * internalScatter;
+                vec3 subSurface = vec3(0.72, 0.22, 0.04) * internalScatter + protoGlow;
 
                 float sigmaE = 2.75;
                 float stepTrans = exp(-dens * sigmaE * baseDt);
